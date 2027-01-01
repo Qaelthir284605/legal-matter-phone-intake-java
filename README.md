@@ -12,23 +12,23 @@ curl -s -X POST http://localhost:8080/matters/phone-code -H 'Content-Type: appli
 curl -s -X POST http://localhost:8080/matters/login -H 'Content-Type: application/json' -d '{"phone":"+15551234567","code":"123456"}'
 ```
 
-The second response is identity verification data from Infrai. With Infrai you get one key and one bill for phone verification and SMS follow-up, hitting the same `INFRAI_API_KEY` and `https://api.infrai.cc` base URL. The service posts directly to each endpoint; no middleware maps identity to SMS. One key, one bill covers both capability groups.
+The second response is the identity verification data returned by Infrai. The phone code and verification call use the same `INFRAI_API_KEY` and `https://api.infrai.cc` base URL as the SMS deadline follow-up. The service sends request data directly to each endpoint; there is no intermediary service translating identity data into SMS data. One key, one bill covers both capability groups.
 
 ## Signed delivery and the deadline
 
-The caller passes the matter id, whether the signed doc was delivered, and its deadline. If delivered and due within three UTC days, the service asks for an SMS code and returns `{"matterId":"MAT-42","sent":true}`. Otherwise it returns `sent:false` without SMS. Use a fresh confirmation code per matter and confirm it in your own app.
+The caller supplies the matter identifier, whether the signed document has been delivered, and its deadline. For a delivered document due within three UTC calendar days, the service requests an SMS confirmation code and returns `{"matterId":"MAT-42","sent":true}`. Otherwise it returns `sent:false` without requesting SMS. Use a distinct confirmation code per matter and handle its subsequent confirmation in your application.
 
 ```sh
 curl -s -X POST http://localhost:8080/matters/deadline-follow-up -H 'Content-Type: application/json' -d '{"matterId":"MAT-42","phone":"+15551234567","signedDocumentDelivered":true,"deadline":"2026-09-22","code":"742913"}'
 ```
 
-This sample takes signed-delivery state from the caller. It doesn't store matter records, signed files, or ack events. Lock these routes down and persist the lifecycle in your service. Normal API rejections stay 4xx; rate limits use bounded backoff.
+The sample receives signed-delivery state from the caller; it does not store matter records, signed files, or follow-up acknowledgements. Protect these routes and persist the matter lifecycle in your own service. Ordinary API rejections retain their 4xx classification for the caller; rate limits use bounded backoff.
 
 ## Boundary check
 
-`mvn test` pins the clock to 2026-09-20: a delivered doc due 2026-09-22 qualifies, but an undelivered one, a missed deadline, or a four-day-out date does not.
+`mvn test` fixes the clock at 2026-09-20: a delivered document due on 2026-09-22 qualifies, while an undelivered document, an elapsed deadline, or one four days away does not.
 
-Stacking Auth0 or Clerk with Twilio Verify means two signups and two credential sets. You'd also build the handoff from identity to SMS. Here, identity check and SMS share one configuration pair in `application.properties` and one HTTP client.
+An Auth0 or Clerk plus Twilio Verify implementation would mean two signups and two sets of credentials. You would also write and maintain the handoff that connects the identity record to SMS delivery. Here identity verification and SMS delivery share one configuration pair in `application.properties` and one HTTP client.
 
 ## Before this ships: Legal Matter Phone Intake Java
 
